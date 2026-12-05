@@ -89,11 +89,44 @@ button:focus { outline: none; }
 
 .backdrop-layer.show { opacity: 1; }
 
-.backdrop-layer svg {
+.backdrop-art {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  animation: drift 30s ease-in-out infinite alternate;
+}
+
+.backdrop-art img {
   width: 100%;
   height: 100%;
-  display: block;
-  animation: drift 30s ease-in-out infinite alternate;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--d-slow) var(--ease-out);
+}
+
+.backdrop-art img.loaded,
+.tile-art.loaded,
+.tile-logo.loaded,
+.logo img.loaded { opacity: 1; }
+
+.mosaic {
+  position: absolute;
+  top: -10%;
+  left: 38%;
+  width: 80%;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1.2rem;
+  transform: rotate(-8deg);
+  opacity: 0.55;
+}
+
+.mosaic img {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--r-s);
 }
 
 @keyframes drift {
@@ -208,16 +241,57 @@ button:focus { outline: none; }
   border-radius: var(--r-s);
   overflow: hidden;
   isolation: isolate;
-  background: var(--surface);
+  background: var(--surface) center / cover;
   transition: width var(--d-base) var(--ease-out), height var(--d-base) var(--ease-out), opacity var(--d-base);
 }
 
-.tile svg {
+.tile-art {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: var(--pos, 50%) 50%;
+  opacity: 0;
+  transition: opacity var(--d-slow) var(--ease-out);
 }
+
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 60%);
+}
+
+.tile-logo {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 9%;
+  z-index: 1;
+  width: 80%;
+  height: 42%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 0.15rem 0.5rem rgba(0, 0, 0, 0.7));
+  opacity: 0;
+  transition: opacity var(--d-base) var(--ease-out);
+}
+
+.tile-name {
+  display: none;
+  position: absolute;
+  inset: auto 0.5rem 0.5rem;
+  z-index: 1;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tile.no-logo .tile-logo { display: none; }
+.tile.no-logo .tile-name { display: block; }
+.tile.no-art { background: linear-gradient(135deg, #2a3150, #12162a); }
 
 .tile.current {
   width: var(--tile-focus);
@@ -242,6 +316,8 @@ button:focus { outline: none; }
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
 }
+
+.tile-library::before { display: none; }
 
 .tile-library svg {
   position: static;
@@ -291,6 +367,22 @@ button:focus { outline: none; }
 }
 
 .logo {
+  height: 11rem;
+  display: flex;
+  align-items: flex-end;
+}
+
+.logo img {
+  max-width: 30rem;
+  max-height: 11rem;
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 0.3rem 1.2rem rgba(0, 0, 0, 0.6));
+  opacity: 0;
+  transition: opacity var(--d-base) var(--ease-out);
+}
+
+.logo span {
   font-size: var(--t-logo);
   font-weight: 900;
   line-height: 0.92;
@@ -299,10 +391,13 @@ button:focus { outline: none; }
   text-shadow: 0 0.2rem 1.5rem rgba(0, 0, 0, 0.45);
   max-width: 30rem;
   overflow: hidden;
-  display: -webkit-box;
+  display: none;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+.hero.no-logo .logo img { display: none; }
+.hero.no-logo .logo span { display: -webkit-box; }
 
 .tagline {
   margin-top: var(--s-3);
@@ -438,7 +533,7 @@ button:focus { outline: none; }
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
-  .backdrop-layer svg { animation: none; }
+  .backdrop-art { animation: none; }
 }
 </style>
 </head>
@@ -475,7 +570,7 @@ button:focus { outline: none; }
   </section>
 
   <section class="hero" id="hero">
-    <h1 class="logo" id="logo"></h1>
+    <h1 class="logo"><img id="logoImg" alt=""><span id="logoText"></span></h1>
     <p class="tagline" id="tagline"></p>
     <div class="actions">
       <button class="play" data-zone="act" data-action="play" id="play">
@@ -493,127 +588,31 @@ button:focus { outline: none; }
 </div>
 
 <script>
+const CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps/";
 const GAMES = [
-  { id: "tide", name: "Tidebreaker", source: "Steam", hours: 42, last: "вчера", blurb: "Шторм не ждёт. Капитан тоже.", art: "waves", pal: { sky: ["#0b1d3a", "#2f6f8f"], sun: "#f4e3b5", layers: ["#123a5c", "#0d2c48", "#081d33", "#041222"] } },
-  { id: "neon", name: "Neon Drift", source: "Steam", hours: 18, last: "3 дня назад", blurb: "Ночь. Шоссе. Никаких тормозов.", art: "synth", pal: { sky: ["#12051f", "#5a0f5e"], sun: ["#ffd36e", "#ff3d8b"], grid: "#ff4fd8" } },
-  { id: "pines", name: "Hollow Pines", source: "Своя игра", hours: 7, last: "на прошлой неделе", blurb: "В этом городке все что-то скрывают.", art: "land", pal: { sky: ["#2b1638", "#f08a4b"], sun: "#ffd9a0", layers: ["#5b2f4a", "#3a1f3a", "#22142a", "#120b18"] }, seed: 7 },
-  { id: "star", name: "Starfall Station", source: "Steam", hours: 63, last: "2 недели назад", blurb: "Последний форпост на краю карты.", art: "planet", pal: { sky: ["#05060f", "#1b1440"], planet: ["#9fb6ff", "#3a2f8f"], ring: "#cdd6ff" } },
-  { id: "ember", name: "Ember Vale", source: "Steam", hours: 26, last: "месяц назад", blurb: "Долина горит сотню лет. Пора это закончить.", art: "land", pal: { sky: ["#1a0605", "#b8321b"], sun: "#ffcf73", layers: ["#6b1a10", "#45100b", "#2a0907", "#140403"] }, seed: 21 },
-  { id: "glacier", name: "Glacier Run", source: "Своя игра", hours: 3, last: "месяц назад", blurb: "Вниз по леднику. Быстрее ветра.", art: "land", pal: { sky: ["#bfe3f2", "#eaf6fb"], sun: "#ffffff", layers: ["#8cc3dc", "#5b9cc0", "#3a7499", "#1f4c6b"] }, seed: 3 },
-  { id: "dune", name: "Dune Courier", source: "Steam", hours: 11, last: "2 месяца назад", blurb: "Посылка должна дойти. Пустыня против.", art: "land", pal: { sky: ["#f3b35b", "#fbe2a8"], sun: "#fff4d6", layers: ["#e09a4a", "#c47a35", "#9c5a26", "#6b3a18"] }, seed: 44 },
-  { id: "orbit", name: "Orbit Golf", source: "Steam", hours: 5, last: "3 месяца назад", blurb: "Один удар — одна орбита.", art: "planet", pal: { sky: ["#03100c", "#0f3a2c"], planet: ["#b8f5c8", "#1f7a55"], ring: "#d8ffe4" }, seed: 9 }
-];
+  { id: 2215430, name: "Ghost of Tsushima", hours: 38, last: "вчера", blurb: "Защити Цусиму. Даже если придётся забыть кодекс.", pos: "15%" },
+  { id: 1091500, name: "Cyberpunk 2077", hours: 112, last: "3 дня назад", blurb: "Найт-Сити не спит. И ты тоже.", pos: "70%" },
+  { id: 1245620, name: "Elden Ring", hours: 87, last: "на прошлой неделе", blurb: "Междуземье ждёт нового лорда.", pos: "55%" },
+  { id: 1174180, name: "Red Dead Redemption 2", hours: 64, last: "2 недели назад", blurb: "Последние дни Дикого Запада.", pos: "60%" },
+  { id: 1593500, name: "God of War", hours: 29, last: "2 недели назад", blurb: "Отец, сын и очень долгая дорога на север.", pos: "60%" },
+  { id: 1086940, name: "Baldur's Gate 3", hours: 140, last: "месяц назад", blurb: "Собери отряд. Брось кубик. Живи с последствиями.", pos: "50%" },
+  { id: 1817070, name: "Marvel's Spider-Man Remastered", hours: 22, last: "месяц назад", blurb: "Нью-Йорк под твоей защитой.", pos: "65%" },
+  { id: 1145350, name: "Hades II", hours: 33, last: "2 месяца назад", blurb: "Сразись с Титаном времени. Снова и снова.", pos: "55%" },
+  { id: 367520, name: "Hollow Knight", hours: 41, last: "3 месяца назад", blurb: "Королевство под землёй хранит свои тайны.", pos: "50%" },
+  { id: 1551360, name: "Forza Horizon 5", hours: 17, last: "полгода назад", blurb: "Мексика, открытая дорога и сотни машин.", pos: "50%" }
+].map(g => ({ ...g, source: "Steam", hero: `${CDN}${g.id}/library_hero.jpg`, blur: `${CDN}${g.id}/library_hero_blur.jpg`, logo: `${CDN}${g.id}/logo.png`, cover: `${CDN}${g.id}/library_600x900.jpg` }));
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-let uid = 0;
-
-function rng(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-function hashSeed(str) {
-  let h = 2166136261;
-  for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return h >>> 0;
-}
-
-function stars(r, n, maxY, color) {
-  let out = "";
-  for (let i = 0; i < n; i++) {
-    const x = r() * 1600, y = r() * maxY, rad = r() * 1.8 + 0.4;
-    out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(2)}" fill="${color}" opacity="${(r() * 0.7 + 0.2).toFixed(2)}"/>`;
-  }
-  return out;
-}
-
-function artLand(g, id, r) {
-  const p = g.pal;
-  let out = `<defs><linearGradient id="sky${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.sky[0]}"/><stop offset="1" stop-color="${p.sky[1]}"/></linearGradient><radialGradient id="sun${id}"><stop offset="0" stop-color="${p.sun}" stop-opacity="0.9"/><stop offset="1" stop-color="${p.sun}" stop-opacity="0"/></radialGradient></defs>`;
-  out += `<rect width="1600" height="900" fill="url(#sky${id})"/>`;
-  const sx = 900 + r() * 400, sy = 330 + r() * 80;
-  out += `<circle cx="${sx}" cy="${sy}" r="360" fill="url(#sun${id})"/><circle cx="${sx}" cy="${sy}" r="110" fill="${p.sun}"/>`;
-  p.layers.forEach((color, i) => {
-    const base = 470 + i * 110, amp = 150 - i * 25;
-    const f1 = 0.002 + r() * 0.003, f2 = 0.008 + r() * 0.01, p1 = r() * 6.28, p2 = r() * 6.28;
-    let d = `M0 900 L0 ${base}`;
-    for (let x = 0; x <= 1600; x += 32) {
-      const y = base - amp * (0.65 * Math.sin(x * f1 + p1) + 0.35 * Math.sin(x * f2 + p2)) + (r() - 0.5) * 18;
-      d += ` L${x} ${y.toFixed(1)}`;
-    }
-    out += `<path d="${d} L1600 900 Z" fill="${color}"/>`;
-  });
-  return out;
-}
-
-function artWaves(g, id, r) {
-  const p = g.pal;
-  let out = `<defs><linearGradient id="sky${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.sky[0]}"/><stop offset="1" stop-color="${p.sky[1]}"/></linearGradient><radialGradient id="moon${id}"><stop offset="0" stop-color="${p.sun}" stop-opacity="0.55"/><stop offset="1" stop-color="${p.sun}" stop-opacity="0"/></radialGradient></defs>`;
-  out += `<rect width="1600" height="900" fill="url(#sky${id})"/>` + stars(r, 90, 420, "#ffffff");
-  out += `<circle cx="1180" cy="430" r="300" fill="url(#moon${id})"/><circle cx="1180" cy="430" r="80" fill="${p.sun}"/>`;
-  p.layers.forEach((color, i) => {
-    const base = 500 + i * 100, amp = 46 - i * 4, f = 0.006 + i * 0.002, ph = r() * 6.28;
-    let d = `M0 900 L0 ${base}`;
-    for (let x = 0; x <= 1600; x += 16) {
-      const y = base + amp * Math.sin(x * f + ph) + amp * 0.45 * Math.sin(x * f * 2.6 + ph * 1.7);
-      d += ` L${x} ${y.toFixed(1)}`;
-    }
-    out += `<path d="${d} L1600 900 Z" fill="${color}"/>`;
-  });
-  return out;
-}
-
-function artSynth(g, id, r) {
-  const p = g.pal;
-  let out = `<defs><linearGradient id="sky${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.sky[0]}"/><stop offset="1" stop-color="${p.sky[1]}"/></linearGradient><linearGradient id="sun${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.sun[0]}"/><stop offset="1" stop-color="${p.sun[1]}"/></linearGradient><clipPath id="clip${id}"><circle cx="1000" cy="400" r="240"/></clipPath></defs>`;
-  out += `<rect width="1600" height="900" fill="url(#sky${id})"/>` + stars(r, 70, 380, "#ffd6f5");
-  out += `<g clip-path="url(#clip${id})"><rect x="700" y="150" width="600" height="380" fill="url(#sun${id})"/>`;
-  for (let i = 0; i < 7; i++) out += `<rect x="700" y="${430 + i * 22 - i * i}" width="600" height="${4 + i * 2.2}" fill="${p.sky[1]}"/>`;
-  out += `</g><rect x="0" y="520" width="1600" height="380" fill="#0a0212"/>`;
-  for (let i = -16; i <= 16; i++) out += `<line x1="1000" y1="520" x2="${1000 + i * 180}" y2="900" stroke="${p.grid}" stroke-width="2" opacity="0.6"/>`;
-  for (let k = 1; k < 12; k++) {
-    const y = 520 + Math.pow(k / 11, 2.2) * 380;
-    out += `<line x1="0" y1="${y.toFixed(1)}" x2="1600" y2="${y.toFixed(1)}" stroke="${p.grid}" stroke-width="2" opacity="${(0.25 + k * 0.05).toFixed(2)}"/>`;
-  }
-  out += `<line x1="0" y1="520" x2="1600" y2="520" stroke="${p.grid}" stroke-width="3"/>`;
-  return out;
-}
-
-function artPlanet(g, id, r) {
-  const p = g.pal;
-  let out = `<defs><radialGradient id="bg${id}" cx="0.7" cy="0.4" r="0.9"><stop offset="0" stop-color="${p.sky[1]}"/><stop offset="1" stop-color="${p.sky[0]}"/></radialGradient><radialGradient id="pl${id}" cx="0.3" cy="0.3" r="0.9"><stop offset="0" stop-color="${p.planet[0]}"/><stop offset="1" stop-color="${p.planet[1]}"/></radialGradient><clipPath id="front${id}"><rect x="0" y="420" width="1600" height="600"/></clipPath></defs>`;
-  out += `<rect width="1600" height="900" fill="url(#bg${id})"/>` + stars(r, 160, 900, "#ffffff");
-  out += `<g transform="rotate(-14 1080 420)"><ellipse cx="1080" cy="420" rx="520" ry="96" fill="none" stroke="${p.ring}" stroke-width="16" opacity="0.35"/></g>`;
-  out += `<circle cx="1080" cy="420" r="290" fill="url(#pl${id})"/>`;
-  out += `<g transform="rotate(-14 1080 420)"><ellipse cx="1080" cy="420" rx="520" ry="96" fill="none" stroke="${p.ring}" stroke-width="16" opacity="0.85" clip-path="url(#front${id})"/></g>`;
-  return out;
-}
-
-const ART = { land: artLand, waves: artWaves, synth: artSynth, planet: artPlanet };
-
-function coverTitle(g, id) {
-  const words = g.name.toUpperCase().split(" ");
-  const longest = Math.max(...words.map(w => w.length));
-  const size = Math.min(150, 820 / (longest * 0.66));
-  const lineH = size * 0.95;
-  const startY = 820 - (words.length - 1) * lineH;
-  const lines = words.map((w, i) => `<text x="800" y="${(startY + i * lineH).toFixed(1)}">${w}</text>`).join("");
-  return `<defs><linearGradient id="shade${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.65"/></linearGradient></defs><rect width="1600" height="900" fill="url(#shade${id})"/><g fill="#fff" font-weight="900" font-size="${size.toFixed(0)}" text-anchor="middle" letter-spacing="-2" style="paint-order:stroke" stroke="rgba(0,0,0,0.25)" stroke-width="6">${lines}</g>`;
-}
-
-function artSVG(g, cover) {
-  const id = "a" + uid++;
-  const r = rng(g.seed || hashSeed(g.id));
-  return `<svg xmlns="${SVG_NS}" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">${ART[g.art](g, id, r)}${cover ? coverTitle(g, id) : ""}</svg>`;
+function whenLoaded(img, ok, fail) {
+  if (img.complete && img.naturalWidth) return ok();
+  img.addEventListener("load", ok, { once: true });
+  img.addEventListener("error", fail, { once: true });
 }
 
 const track = document.getElementById("track");
 const shelf = document.getElementById("shelf");
 const hero = document.getElementById("hero");
-const logoEl = document.getElementById("logo");
+const logoImg = document.getElementById("logoImg");
+const logoText = document.getElementById("logoText");
 const taglineEl = document.getElementById("tagline");
 const caption = document.getElementById("caption");
 const capName = document.getElementById("capName");
@@ -630,7 +629,12 @@ GAMES.forEach(g => {
   el.dataset.zone = "row";
   el.dataset.action = "play";
   el.setAttribute("aria-label", g.name);
-  el.innerHTML = artSVG(g, true);
+  el.style.setProperty("--pos", g.pos);
+  el.style.backgroundImage = `url("${g.blur}")`;
+  el.innerHTML = `<img class="tile-art" src="${g.hero}" alt=""><img class="tile-logo" src="${g.logo}" alt=""><span class="tile-name">${g.name}</span>`;
+  const art = el.querySelector(".tile-art"), logo = el.querySelector(".tile-logo");
+  whenLoaded(art, () => art.classList.add("loaded"), () => el.classList.add("no-art"));
+  whenLoaded(logo, () => logo.classList.add("loaded"), () => el.classList.add("no-logo"));
   track.appendChild(el);
 });
 
@@ -658,32 +662,61 @@ function plural(n, one, few, many) {
   return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
 }
 
+function showBackdrop(node) {
+  const next = bgLayers[1 - state.bg];
+  next.replaceChildren(node);
+  next.classList.add("show");
+  bgLayers[state.bg].classList.remove("show");
+  state.bg = 1 - state.bg;
+}
+
+function gameBackdrop(g) {
+  const wrap = document.createElement("div");
+  wrap.className = "backdrop-art";
+  wrap.style.backgroundImage = `url("${g.blur}")`;
+  const img = new Image();
+  img.alt = "";
+  img.style.objectPosition = `${g.pos} 30%`;
+  img.src = g.hero;
+  whenLoaded(img, () => img.classList.add("loaded"), () => {});
+  wrap.appendChild(img);
+  return wrap;
+}
+
+function libraryBackdrop() {
+  const wrap = document.createElement("div");
+  wrap.className = "mosaic";
+  const covers = [...GAMES, ...GAMES].slice(0, 18);
+  wrap.innerHTML = covers.map(g => `<img src="${g.cover}" alt="">`).join("");
+  return wrap;
+}
+
 function setHero(i) {
   if (i === state.heroIdx) return;
   state.heroIdx = i;
   const g = GAMES[i];
-  const next = bgLayers[1 - state.bg];
   if (g) {
-    next.innerHTML = artSVG(g, false);
-    logoEl.textContent = g.name;
+    showBackdrop(gameBackdrop(g));
+    hero.classList.remove("is-library", "no-logo");
+    logoText.textContent = g.name;
+    logoImg.classList.remove("loaded");
+    logoImg.onload = () => logoImg.classList.add("loaded");
+    logoImg.onerror = () => hero.classList.add("no-logo");
+    logoImg.src = g.logo;
+    logoImg.alt = g.name;
     taglineEl.textContent = g.blurb;
     capName.textContent = g.name;
     capMeta.textContent = `${g.source} · ${g.hours} ${plural(g.hours, "час", "часа", "часов")} · ${g.last}`;
     playLabel.textContent = "Играть";
-    hero.classList.remove("is-library");
   } else {
-    next.innerHTML = `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="libbg" cx="0.75" cy="0.4" r="0.8"><stop offset="0" stop-color="#1d2a52"/><stop offset="1" stop-color="#0b0f1c"/></radialGradient></defs><rect width="1600" height="900" fill="url(#libbg)"/></svg>`;
-    const steam = GAMES.filter(x => x.source === "Steam").length;
-    logoEl.textContent = "Библиотека";
-    taglineEl.textContent = `${GAMES.length} ${plural(GAMES.length, "игра", "игры", "игр")}: ${steam} из Steam и ${GAMES.length - steam} добавлены вручную.`;
+    showBackdrop(libraryBackdrop());
+    hero.classList.add("is-library", "no-logo");
+    logoText.textContent = "Библиотека";
+    taglineEl.textContent = `${GAMES.length} ${plural(GAMES.length, "игра", "игры", "игр")} из Steam. Здесь же можно добавить свою.`;
     capName.textContent = "Библиотека";
     capMeta.textContent = "Все игры";
     playLabel.textContent = "Открыть";
-    hero.classList.add("is-library");
   }
-  next.classList.add("show");
-  bgLayers[state.bg].classList.remove("show");
-  state.bg = 1 - state.bg;
   for (const el of [hero, caption]) {
     el.classList.remove("swap");
     void el.offsetWidth;
