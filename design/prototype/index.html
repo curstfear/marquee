@@ -483,52 +483,6 @@ button:focus { outline: none; }
   to { opacity: 1; transform: none; }
 }
 
-.hints {
-  position: absolute;
-  left: var(--s-6);
-  bottom: 4rem;
-  display: flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.35rem;
-  border-radius: var(--r-pill);
-  background: var(--glass);
-  backdrop-filter: blur(30px) saturate(1.5);
-  -webkit-backdrop-filter: blur(30px) saturate(1.5);
-  box-shadow: inset 0 0 0 0.06rem var(--glass-line), 0 1rem 2.5rem -1rem rgba(0, 0, 0, 0.6);
-}
-
-.hint {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  height: 2.5rem;
-  padding: 0 0.95rem 0 0.55rem;
-  border-radius: var(--r-pill);
-  font-size: var(--t-hint);
-  font-weight: 500;
-  transition: background var(--d-fast);
-}
-
-.hint:hover { background: rgba(255, 255, 255, 0.08); }
-
-.glyph {
-  min-width: 1.45rem;
-  height: 1.45rem;
-  padding: 0 0.4rem;
-  border-radius: var(--r-pill);
-  box-shadow: inset 0 0 0 0.09rem rgba(255, 255, 255, 0.75);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  display: inline-grid;
-  place-items: center;
-  line-height: 1;
-}
-
-.glyph.round { padding: 0; width: 1.45rem; }
-.glyph.sym { font-size: 0.8rem; }
-
 .toast {
   position: absolute;
   left: 50%;
@@ -619,7 +573,6 @@ button:focus { outline: none; }
     </div>
   </section>
 
-  <footer class="hints" id="hints"></footer>
   <div class="toast" id="toast"></div>
 </div>
 
@@ -663,7 +616,6 @@ const caption = document.getElementById("caption");
 const capTitle = document.getElementById("capTitle");
 const capMeta = document.getElementById("capMeta");
 const capBlurb = document.getElementById("capBlurb");
-const hintsEl = document.getElementById("hints");
 const toastEl = document.getElementById("toast");
 const bgLayers = [document.getElementById("bgA"), document.getElementById("bgB")];
 
@@ -765,26 +717,9 @@ const GLYPHS = {
   ps: { a: "✕", b: "○", y: "△", lb: "L1", rb: "R1" }
 };
 
-function glyphSet() {
-  return state.input === "kbd" ? "kbd" : state.pad;
-}
-
-function glyphHTML(key) {
-  const set = glyphSet();
-  const round = set !== "kbd" && ["a", "b", "y"].includes(key);
-  return `<span class="glyph${round ? " round" : ""}${round && set === "ps" ? " sym" : ""}">${GLYPHS[set][key]}</span>`;
-}
-
-function renderHints() {
-  const z = state.zone;
-  const game = !!GAMES[state.heroIdx];
-  const action = current().dataset.action;
-  const label = action === "play" ? (game ? "Играть" : "Открыть") : action === "library" ? "Открыть" : action === "options" ? "Параметры" : "Выбрать";
-  const list = [["a", label, "activate"]];
-  if (z !== "top" && game && action !== "options") list.push(["y", "Параметры", "options"]);
-  if (z !== "row") list.push(["b", "Назад", "back"]);
-  hintsEl.innerHTML = list.map(([k, t, fn]) => `<button class="hint" data-fn="${fn}">${glyphHTML(k)}${t}</button>`).join("");
-  document.querySelectorAll("[data-glyph]").forEach(n => n.textContent = GLYPHS[glyphSet()][n.dataset.glyph]);
+function renderBumpers() {
+  const set = state.input === "kbd" ? "kbd" : state.pad;
+  document.querySelectorAll("[data-glyph]").forEach(n => n.textContent = GLYPHS[set][n.dataset.glyph]);
 }
 
 function render() {
@@ -793,7 +728,6 @@ function render() {
   current().classList.add("focused");
   setHero(state.idx.row < GAMES.length ? state.idx.row : -1);
   layoutRow();
-  renderHints();
 }
 
 let soundCtx = null;
@@ -894,11 +828,6 @@ function switchTab() {
   toast("Библиотека — следующий экран прототипа");
 }
 
-hintsEl.addEventListener("click", e => {
-  const b = e.target.closest("[data-fn]");
-  if (b) ({ activate, options, back })[b.dataset.fn]();
-});
-
 const KEYMAP = {
   ArrowLeft: () => move("left"), ArrowRight: () => move("right"),
   ArrowUp: () => move("up"), ArrowDown: () => move("down"),
@@ -911,7 +840,10 @@ window.addEventListener("keydown", e => {
   if (!fn) return;
   e.preventDefault();
   document.body.classList.add("no-cursor");
-  state.input = "kbd";
+  if (state.input !== "kbd") {
+    state.input = "kbd";
+    renderBumpers();
+  }
   fn();
 });
 
@@ -953,7 +885,7 @@ function padUsed() {
   document.body.classList.add("no-cursor");
   if (state.input !== "pad") {
     state.input = "pad";
-    renderHints();
+    renderBumpers();
   }
 }
 
@@ -998,6 +930,7 @@ function updateClock() {
 window.addEventListener("resize", layoutRow);
 updateClock();
 setInterval(updateClock, 10000);
+renderBumpers();
 render();
 requestAnimationFrame(padPoll);
 </script>
