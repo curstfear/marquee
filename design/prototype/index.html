@@ -408,9 +408,75 @@ button:focus { outline: none; }
   color: var(--text-2);
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 2rem;
+}
+
+.play, .more {
+  height: 3.3rem;
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  backdrop-filter: blur(30px) saturate(1.5);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  box-shadow: inset 0 0 0 0.06rem rgba(255, 255, 255, 0.16);
+  font-size: var(--t-body);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--d-fast), color var(--d-fast), box-shadow var(--d-fast), transform var(--d-base) var(--ease);
+}
+
+.play {
+  min-width: 13rem;
+  padding: 0 1.8rem 0 1.5rem;
+  gap: 0.7rem;
+}
+
+.play svg { width: 1.05rem; height: 1.05rem; }
+
+.more { width: 3.3rem; }
+.more svg { width: 1.3rem; height: 1.3rem; }
+
+.play.focused, .more.focused {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: 0 0.8rem 2rem -0.8rem rgba(0, 0, 0, 0.6);
+  transform: scale(1.04);
+}
+
+.play.pressed, .more.pressed { transform: scale(0.97); }
+
+.caption.is-library .more, .caption.is-library .play-icon { display: none; }
+
+.play .chase { display: none; gap: 0.35rem; }
+.play.launching .label, .play.launching .play-icon { display: none; }
+.play.launching .chase { display: inline-flex; }
+
+.chase i {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.25;
+  animation: chase 900ms linear infinite;
+}
+
+.chase i:nth-child(2) { animation-delay: 150ms; }
+.chase i:nth-child(3) { animation-delay: 300ms; }
+
+@keyframes chase {
+  0%, 60%, 100% { opacity: 0.25; }
+  20% { opacity: 1; }
+}
+
 .caption.swap > * { animation: rise var(--d-base) var(--ease) both; }
 .caption.swap > :nth-child(2) { animation-delay: 40ms; }
 .caption.swap > :nth-child(3) { animation-delay: 80ms; }
+.caption.swap > :nth-child(4) { animation-delay: 120ms; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(0.5rem); }
@@ -540,6 +606,16 @@ button:focus { outline: none; }
       <h1 class="caption-title" id="capTitle"></h1>
       <div class="caption-meta" id="capMeta"></div>
       <p class="caption-blurb" id="capBlurb"></p>
+      <div class="actions">
+        <button class="play" data-zone="act" data-action="play" id="play">
+          <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.6v14.8a1 1 0 0 0 1.53.85l11.6-7.4a1 1 0 0 0 0-1.7L8.53 3.75A1 1 0 0 0 7 4.6Z"/></svg>
+          <span class="label" id="playLabel">Играть</span>
+          <span class="chase"><i></i><i></i><i></i></span>
+        </button>
+        <button class="more" data-zone="act" data-action="options" aria-label="Параметры игры">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+        </button>
+      </div>
     </div>
   </section>
 
@@ -614,11 +690,11 @@ libTile.setAttribute("aria-label", "Библиотека");
 libTile.innerHTML = `<span class="tile-clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>Все игры</span></span>`;
 track.appendChild(libTile);
 
-const ZONES = ["top", "row"];
-const state = { zone: "row", idx: { top: 1, row: 0 }, heroIdx: null, bg: 0, input: "kbd", pad: "xbox" };
+const ZONES = ["top", "row", "act"];
+const state = { zone: "row", idx: { top: 1, row: 0, act: 0 }, heroIdx: null, bg: 0, input: "kbd", pad: "xbox" };
 
 function items(zone) {
-  return [...document.querySelectorAll(`[data-zone="${zone}"]`)];
+  return [...document.querySelectorAll(`[data-zone="${zone}"]`)].filter(n => n.offsetParent !== null);
 }
 
 function current() {
@@ -662,11 +738,15 @@ function setHero(i) {
     capTitle.textContent = g.name;
     capMeta.innerHTML = `${STEAM_ICON}<span>${g.source}</span><i class="sep"></i><span>${g.hours} ${plural(g.hours, "час", "часа", "часов")}</span><i class="sep"></i><span>${g.last}</span>`;
     capBlurb.textContent = g.blurb;
+    caption.classList.remove("is-library");
+    document.getElementById("playLabel").textContent = "Играть";
   } else {
     showBackdrop(libraryBackdrop());
     capTitle.textContent = "Библиотека";
     capMeta.innerHTML = `<span>${GAMES.length} ${plural(GAMES.length, "игра", "игры", "игр")}</span>`;
     capBlurb.textContent = "Все игры из Steam и те, что вы добавили сами. Сортировка, фильтры и поиск.";
+    caption.classList.add("is-library");
+    document.getElementById("playLabel").textContent = "Открыть";
   }
   caption.classList.remove("swap");
   void caption.offsetWidth;
@@ -696,11 +776,13 @@ function glyphHTML(key) {
 }
 
 function renderHints() {
-  const inRow = state.zone === "row";
-  const isGame = inRow && !!GAMES[state.heroIdx];
-  const list = [["a", inRow ? (isGame ? "Играть" : "Открыть") : "Выбрать", "activate"]];
-  if (isGame) list.push(["y", "Параметры", "options"]);
-  if (!inRow) list.push(["b", "Назад", "back"]);
+  const z = state.zone;
+  const game = !!GAMES[state.heroIdx];
+  const action = current().dataset.action;
+  const label = action === "play" ? (game ? "Играть" : "Открыть") : action === "library" ? "Открыть" : action === "options" ? "Параметры" : "Выбрать";
+  const list = [["a", label, "activate"]];
+  if (z !== "top" && game && action !== "options") list.push(["y", "Параметры", "options"]);
+  if (z !== "row") list.push(["b", "Назад", "back"]);
   hintsEl.innerHTML = list.map(([k, t, fn]) => `<button class="hint" data-fn="${fn}">${glyphHTML(k)}${t}</button>`).join("");
   document.querySelectorAll("[data-glyph]").forEach(n => n.textContent = GLYPHS[glyphSet()][n.dataset.glyph]);
 }
@@ -740,6 +822,7 @@ function move(dir) {
     if (zi < 0 || zi >= ZONES.length) return bump(dir);
     state.zone = ZONES[zi];
     if (state.zone === "top") state.idx.top = 1;
+    if (state.zone === "act") state.idx.act = 0;
   }
   tick(state.zone === "row" ? 1200 : 900);
   render();
@@ -774,11 +857,26 @@ function activate() {
   const a = el.dataset.action;
   if (a === "play") {
     const g = GAMES[state.heroIdx];
-    tick(700, 0.12, 0.04);
-    return toast(`Запускаем ${g.name}`, g.cover);
+    if (!g) return toast("Библиотека — следующий экран прототипа");
+    return launch(g);
   }
+  if (a === "options") return options();
   if (a === "home") return back();
   toast(`${NEXT[a]} — следующий экран прототипа`);
+}
+
+let launching = false;
+function launch(g) {
+  if (launching) return;
+  launching = true;
+  const btn = document.getElementById("play");
+  btn.classList.add("launching");
+  tick(700, 0.12, 0.04);
+  toast(`Запускаем ${g.name}`, g.cover);
+  setTimeout(() => {
+    btn.classList.remove("launching");
+    launching = false;
+  }, 1800);
 }
 
 function back() {
@@ -789,7 +887,7 @@ function back() {
 }
 
 function options() {
-  if (state.zone === "row" && GAMES[state.heroIdx]) toast("Параметры игры — следующий экран прототипа");
+  if (state.zone !== "top" && GAMES[state.heroIdx]) toast("Параметры игры — следующий экран прототипа");
 }
 
 function switchTab() {
@@ -825,9 +923,10 @@ window.addEventListener("pointermove", () => {
 
 document.querySelectorAll("[data-zone]").forEach(el => {
   el.addEventListener("pointerenter", () => {
-    if (!pointerActive || el.dataset.zone === "row") return;
-    state.zone = "top";
-    state.idx.top = items("top").indexOf(el);
+    const z = el.dataset.zone;
+    if (!pointerActive || z === "row") return;
+    state.zone = z;
+    state.idx[z] = items(z).indexOf(el);
     render();
   });
   el.addEventListener("click", e => {
